@@ -1,6 +1,6 @@
 {
   "name": "quasardb-qdb-grafana-plugin",
-  "version": "3.14.4",
+  "version": "3.14.5",
   "description": "Qdb Grafana Plugin",
   "scripts": {
     "build": "grafana-toolkit plugin:build",
