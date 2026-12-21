@@ -1,0 +1,46 @@
+env:
+  NODE_VERSION: "16"
+  NODEJS_CMD: $$QDB_CICD_AGENT_NODEJS_PATH
+  NODE_GYP_CMD: $$QDB_CICD_AGENT_NODE_GYP_PATH
+  # GO127: Go 1.27
+  GOPATH: $$QDB_CICD_AGENT_GO127_PATH
+  GOROOT: $$QDB_CICD_AGENT_GO127_ROOT
+  GOFLAGS: -buildvcs=false
+  GRAFANA_PLUGIN_SIGNING_TOKEN_SSM_PARAM: /services/buildkite/credentials/grafana/signing-token
+
+steps:
+  - step_id: build
+    label: Build
+    matrix:
+      setup:
+        platform: [linux-amd64-core2]
+        build_type: [Release]
+    env:
+      CMAKE_BUILD_TYPE: "{{matrix.build_type}}"
+    commands:
+      - bash scripts/cicd/10.build.sh
+      - bash scripts/tests/setup/start-services.sh
+      - bash scripts/tests/rest-setup/start-services.sh
+      - bash scripts/cicd/20.test.sh
+      - bash scripts/cicd/30.sign.sh
+      - bash scripts/cicd/40.package.sh
+    plugins:
+      - bureau14/qdb-artifacts#master:
+          download:
+            clean: true
+            projects:
+              - project_id: quasardb-build
+                step: build
+                output-dir: qdb
+                extract: true
+                files: ["*-server.tar.zst!*", "*-utils.tar.zst!*"]
+              - project_id: qdb-api-rest
+                step: build
+                output-dir: qdb
+                extract: true
+                files: ["*.tar.gz!*"]
+          upload:
+            files: ["qdb-grafana-plugin.zip"]
+      - bureau14/qdb-test-report#master:
+          job:
+            junit_input_path: "coverage/junit.xml"
